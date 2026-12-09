@@ -10,5 +10,5 @@ def test_health():
 
     dados = resposta.get_json()
 
-    assert dados['status'] == 'erro'
+    assert dados['status'] == 'ok'
     assert dados['aluno_id'] == 'aluno-5600'
