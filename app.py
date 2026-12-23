@@ -1,4 +1,9 @@
+import json
+from pathlib import Path
+
+
 from flask import Flask, jsonify, request
+
 
 app = Flask(__name__)
 
@@ -28,6 +33,25 @@ def upsert_item(item_id):
     }
 
     return jsonify(ITENS[item_id]), 200
+
+
+
+@app.route("/resumo-iot", methods=["GET"])
+def resumo_iot():
+    caminho = Path(__file__).resolve().parent / "resumo_iot.json"
+
+    if not caminho.exists():
+        return jsonify({
+            "erro": "Resumo IoT ainda nao disponivel",
+            "device_id": "sensor-5600"
+        }), 404
+
+    with open(caminho, "r", encoding="utf-8") as arquivo:
+        resumo = json.load(arquivo)
+
+    return jsonify(resumo), 200
+
+
 
 
 if __name__ == "__main__":
