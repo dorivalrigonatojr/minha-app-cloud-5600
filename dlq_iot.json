@@ -1,0 +1,9 @@
+[
+  {
+    "event_id": "688a6df9-0cb2-42ad-a8ee-7cf713e50957",
+    "device_id": "sensor-5600",
+    "timestamp": "2026-12-24T16:24:19.167704+00:00",
+    "temperatura_c": 500,
+    "umidade_pct": 84.9
+  }
+]

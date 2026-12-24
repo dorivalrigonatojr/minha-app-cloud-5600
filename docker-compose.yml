@@ -1,0 +1,14 @@
+services:
+  api-5600:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: minha-app-cloud:5600-v1
+
+    container_name: api-5600
+
+    ports:
+      - "8080:8080"
+
+    restart: unless-stopped

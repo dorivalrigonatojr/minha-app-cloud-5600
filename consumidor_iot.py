@@ -6,8 +6,12 @@ from datetime import datetime, timezone
 DEVICE_ID = "sensor-5600"
 
 eventos_processados = set()
-eventos_invalidos = []
 leituras_validas = []
+dlq = []
+
+acks = 0
+duplicados = 0
+
 
 def gerar_evento():
     return {
@@ -18,59 +22,77 @@ def gerar_evento():
         "umidade_pct": round(random.uniform(30, 85), 1)
     }
 
+
 def processar(evento):
+    global acks, duplicados
 
     print("RECEBIDO:", json.dumps(evento))
 
-    # Evitar duplicidade
-    if evento["event_id"] in eventos_processados:
-        print("DUPLICADO IGNORADO:", evento["event_id"])
+    event_id = evento["event_id"]
+
+    # 1. Idempotência
+    if event_id in eventos_processados:
+        duplicados += 1
+        print("DUPLICADO IGNORADO:", event_id)
+        acks += 1
+        print("ACK DUPLICADO:", event_id)
         return
 
-    # Validar evento
+    # 2. Validação
     if not (-10 <= evento["temperatura_c"] <= 60):
-        eventos_invalidos.append(evento)
-        print("EVENTO INVALIDO ISOLADO:", evento["event_id"])
+        dlq.append(evento)
+        print("ENVIADO PARA DLQ:", event_id)
+        acks += 1
+        print("ACK APOS DLQ:", event_id)
         return
 
-    eventos_processados.add(evento["event_id"])
+    # 3. Processamento
     leituras_validas.append(evento)
+    eventos_processados.add(event_id)
 
-    print("PROCESSADO:", evento["event_id"])
+    print("PROCESSADO:", event_id)
+
+    # ACK somente após o processamento
+    acks += 1
+    print("ACK PROCESSADO:", event_id)
 
 
-# Gerar 5 eventos válidos
+# Gerar eventos
 eventos = [gerar_evento() for _ in range(5)]
 
-# Criar duplicado do primeiro evento
 duplicado = eventos[0].copy()
 
-# Criar evento inválido
 invalido = gerar_evento()
 invalido["temperatura_c"] = 500
 
-# Fluxo completo
 fluxo = eventos + [duplicado, invalido]
 
 for evento in fluxo:
     processar(evento)
 
+
 print("\nRESUMO FINAL")
 print("Eventos recebidos:", len(fluxo))
-print("Eventos válidos processados:", len(leituras_validas))
-print("Duplicados ignorados:", len(fluxo) - len(leituras_validas) - len(eventos_invalidos))
-print("Eventos inválidos isolados:", len(eventos_invalidos))
+print("Eventos processados:", len(leituras_validas))
+print("Duplicados ignorados:", duplicados)
+print("Eventos na DLQ:", len(dlq))
+print("ACKs enviados:", acks)
 
-# Salvar o resumo para disponibilização pela API
+
 resumo = {
     "device_id": DEVICE_ID,
     "eventos_recebidos": len(fluxo),
     "eventos_processados": len(leituras_validas),
-    "duplicados_ignorados": len(fluxo) - len(leituras_validas) - len(eventos_invalidos),
-    "eventos_invalidos": len(eventos_invalidos)
+    "duplicados_ignorados": duplicados,
+    "eventos_invalidos": len(dlq),
+    "acks_enviados": acks
 }
 
 with open("resumo_iot.json", "w", encoding="utf-8") as arquivo:
     json.dump(resumo, arquivo, indent=2, ensure_ascii=False)
 
+with open("dlq_iot.json", "w", encoding="utf-8") as arquivo:
+    json.dump(dlq, arquivo, indent=2, ensure_ascii=False)
+
 print("\nResumo salvo em resumo_iot.json")
+print("DLQ simulada salva em dlq_iot.json")
